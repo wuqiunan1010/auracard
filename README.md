@@ -2,17 +2,17 @@
 
 一款**无后端、纯 Flutter 客户端、支持 BYOK（Bring Your Own Key）** 的高颜值 AI 随身助理。
 
-打破传统 AI 聊天「纯文字气泡刷屏」的形态，通过 **大模型 Tool Calling / 结构化输出 + 原生 Flutter 动态卡片引擎**，将用户的对话需求实时渲染为**可点击、可交互、带物理动效的原生 UI 卡片**，并在 Android、Windows 与 Web 端流畅运行。
+打破传统 AI 聊天「纯文字气泡刷屏」的形态，通过 **大模型 Tool Calling / 结构化输出 + 原生 Flutter 动态卡片引擎**，将用户的对话需求实时渲染为**可点击、可交互、带物理动效的原生 UI 卡片**，重点面向 **iOS 与 Android 移动端**（同时兼容 Windows 与 Web）。
 
 ---
 
 ## 1. 技术栈与环境要求
 
 - **核心框架**：Flutter `3.50.3+` / Dart `3.14.3+`（`material_ui` + Impeller 渲染引擎）
-- **支持平台**：Android、Windows、Web
+- **支持平台**：**iOS**、**Android**（主目标平台），兼顾 Windows、Web
 - **规划核心依赖**：
   - 网络与流式通信：`dio`（对接 OpenAI 兼容协议 `/v1/chat/completions`，支持 SSE 流式输出与 Tool Calling）
-  - 安全存储：`flutter_secure_storage`（加密存储用户配置的 API Key）
+  - 安全存储：`flutter_secure_storage`（加密存储用户配置的 API Key：iOS 走 Keychain、Android 走 Keystore、Windows 走凭据管理器）
   - 本地持久化：`drift` / `sqflite` + `shared_preferences`（保存多轮会话、卡片 JSON 快照与交互状态）
   - 视觉与动效：`CustomPainter`（声波/图表）、`FragmentProgram`（可选 GLSL 流体背景）、弹簧阻尼 / Hero / Shimmer 骨架屏过渡动画
 
@@ -50,7 +50,7 @@
 
 - **无服务端依赖**：模型请求与公开数据查询由客户端直连，不将任何 API Key 打包进发布产物。
 - **容错降级**：若模型未返回合法卡片结构，自动平滑降级为普通富文本/Markdown 气泡展示。
-- **多端自适应**：优先保障 Android 竖屏触控体验，同时兼顾 Windows 桌面与 Web 宽屏布局。
+- **多端自适应**：优先保障 **iOS 与 Android 移动端**竖屏触控及安全区体验（注：iOS 真机编译与打包需在 macOS + Xcode 环境下进行），同时兼顾 Windows 桌面与 Web 宽屏布局。
 
 ---
 
