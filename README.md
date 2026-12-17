@@ -1,77 +1,96 @@
 # AuraCard — AI 动态卡片随身助理
 
-一款**无后端、纯 Flutter 客户端、支持 BYOK（Bring Your Own Key）** 的高颜值 AI 随身助理。
+一款**无后端、纯 Flutter 客户端、支持 BYOK（Bring Your Own Key）** 的 AI 随身助理。
 
-打破传统 AI 聊天「纯文字气泡刷屏」的形态，通过 **大模型 Tool Calling / 结构化输出 + 原生 Flutter 动态卡片引擎**，将用户的对话需求实时渲染为**可点击、可交互、带物理动效的原生 UI 卡片**，重点面向 **iOS 与 Android 移动端**（同时兼容 Windows 与 Web）。
-
----
-
-## 1. 技术栈与环境要求
-
-- **核心框架**：Flutter `3.50.3+` / Dart `3.14.3+`（`material_ui` + Impeller 渲染引擎）
-- **支持平台**：**iOS**、**Android**（主目标平台），兼顾 Windows、Web
-- **规划核心依赖**：
-  - 网络与流式通信：`http`（对接 OpenAI 兼容协议 `/v1/chat/completions`，支持 SSE 流式输出与 Tool Calling）
-  - 安全存储：`flutter_secure_storage`（加密存储用户配置的 API Key：iOS 走 Keychain、Android 走 Keystore、Windows 走凭据管理器）
-  - 本地持久化：原生端使用 `sqlite3`，Web 使用当前站点的本地存储。保存多轮会话、卡片 JSON 快照与交互状态，保留旧版会话数据。
-  - 视觉与动效：`CustomPainter`（声波/图表）、`FragmentProgram`（可选 GLSL 流体背景）、弹簧阻尼 / Hero / Shimmer 骨架屏过渡动画
+通过 **OpenAI 兼容流式接口（SSE + Function Calling / DSML 工具解析）+ 原生 Flutter 动态卡片引擎**，将对话内容实时转化为可点击、可交互的原生 UI 卡片，兼顾 **Android / iOS 移动端** 与 **Windows / Web** 自适应体验。
 
 ---
 
-## 2. 核心功能规划
+## 核心特性
 
-### 2.1 BYOK 模型配置中心（设置页）
-- **多配置管理**：支持配置 `配置名称`、`Base URL`、`API Key`、`Model`。
-- **内置快捷模板**：预置常见 OpenAI 兼容服务商默认模板（如火山方舟、DeepSeek、OpenAI、本地 Ollama），一键填入默认接口地址。
-- **连通性测试**：支持发送轻量测试请求，快速验证接口与密钥可用性。
-- **零门槛演示模式**：未填 API Key 时提供本地演示模式，内置示例指令可直接触发全套动态卡片与交互动效。
+### 1. BYOK 模型配置中心与快捷切换
+- **多配置管理**：支持保存多组 `配置名称 / Base URL / API Key / Model`，并支持一键启用/禁用工具调用（`tools`）。
+- **内置常用模板**：预置 **OpenAI**、**DeepSeek**、**火山方舟**、**Ollama** 模板，支持自动拉取 `/v1/models` 列表与轻量连通性测试。
+- **输入框快捷切换**：聊天页下方胶囊条可直接切换**本地演示**或已配置的在线模型。
+- **密钥安全存储**：API Key 通过 `flutter_secure_storage` 写入系统级安全凭据库（Android Keystore / iOS Keychain / Windows Credential Manager），聊天记录与普通配置中不落明文密钥。
 
-### 2.2 AI 对话与动态卡片引擎
-- **混合消息流**：同一条 AI 回复支持「流式文本 + 一张或多张动态卡片」混排。
-- **Widget Catalog（卡片积木注册表）**：
-  - 定义标准化卡片 Schema（`card_type` + `payload` JSON），注册为大模型的 Tools/Functions。
-  - 通过 `CardRegistry` 将模型返回的结构化指令映射为对应原生 Flutter Widget。
-- **流式过渡动画**：模型返回卡片参数期间先展示 Shimmer 微光骨架屏，数据就绪后以弹簧阻尼动效平滑展开。
-- **双向交互闭环**：用户在卡片内的操作（如勾选待办、切换标签、点击确认/快捷按钮）会更新本地持久化状态，并可将结果回传给 AI 触发下一轮对话。
+### 2. 15 种原生动态卡片引擎
+在同一条 AI 回复中支持**流式正文（含 Markdown 表格美化）+ 思维链折叠 + 多张交互卡片**混排，并在工具调用参数到达时展示骨架屏过渡与弹簧入场动画：
 
-### 2.3 首批 MVP 动态卡片库
-1. **动态天气卡（`weather_card`）**：展示实时温度、多日趋势与出行建议，支持对接公开免 Key 接口（如 Open-Meteo），背景随天气状态呈现动效。
-2. **交互式任务 / 清单卡（`checklist_card`）**：支持勾选完成与进度条联动，重启 App 后保留勾选状态。
-3. **对比 / 决策卡（`comparison_card`）**：用于方案对比与优缺点分析，支持横向滑动与推荐高亮。
-4. **快捷确认 / 引导卡（`action_card`）**：提供可点击的快捷选项按钮，点击即自动发送对应上下文继续对话。
+1. **交互式清单卡（`checklist_card`）**：可勾选完成与进度联动，状态实时持久化。
+2. **动态天气卡（`weather_card`）**：基于 Open-Meteo 公开接口展示实时温度与 3–16 日预报，支持切换详细天气现象。
+3. **方案对比卡（`comparison_card`）**：横向/结构化展示多方案优缺点与推荐高亮。
+4. **快捷引导卡（`action_card`）**：可点击选项直接继续发起上下文追问。
+5. **行程时间轴卡（`timeline_card`）**：分时段日程清单，支持展开详情与标记完成。
+6. **数据图表卡（`chart_card`）**：交互式柱状/折线数据可视化与点击高亮。
+7. **专注计时卡（`timer_card`）**：支持 `endAtEpochMs` 墙钟时间戳持久化，切换会话或返回桌面后不丢秒，结束触发触感与完成提示。
+8. **知识闪卡（`flashcard_card`）**：3D 翻转正反面卡片与记忆切换。
+9. **交互试算器（`calculator_card`）**：多滑块参数实时计算预算、配速与分摊结果。
+10. **偏好定制卡（`preference_card`）**：结构化多维度偏好选择并一键汇总追问。
+11. **文案草稿卡（`draft_card`）**：邮件、通知、PR 描述等结构化文稿生成与一键复制。
+12. **重点摘要卡（`summary_card`）**：提炼标题、核心结论、关键指标与标签。
+13. **代码片段卡（`code_card`）**：带语言标签的代码与命令块展示及一键复制。
+14. **联网检索卡（`search`）**：展示公开检索摘要列表，点击条目可直接基于链接抓取正文并追问。
+15. **结构化表格卡（`table_card`）**：多列清单排班表、支持复制表格及按行点击继续展开。
 
-### 2.4 会话与历史管理
-- 多会话管理（新建、重命名、删除）。
-- 完整保存文本与卡片 JSON 快照，重开 App 后可还原历史卡片及交互状态。
+### 3. 多模态附件、联网检索与对话增强
+- **多轮联网检索 + 网页正文提取**：免外部搜索 API Key，并行聚合公开检索（Bing / 360 / DuckDuckGo / Wikipedia / GitHub），配合内置 SSRF 防护的 `web_fetch` 读取网页正文，供模型连续多轮工具推理（并兼容 DeepSeek `<||DSML||` 工具语法流式过滤与解析）。
+- **图片与文档上传**：支持相册选图、拍照识图（点击大图灯箱预览），以及基于 `file_selector` 上传 `.txt / .md / .json / .dart / .py / .js / .ts / .yaml / .csv / .sql` 等代码或文本文档（支持消息内预览全文与复制）。
+- **流式思考过程与消息操作**：自动捕获 `reasoning_content` / `reasoning` 字段渲染可折叠“思考过程”面板；支持单条消息的复制、重新生成与删除。
+- **上下文预算裁剪**：长对话自动限制历史轮次（最多 24 条 / 约 24,000 字符），且仅保留最近 2 组含图消息的完整图片编码，防止多模态长会话溢出。
+
+### 4. 本地持久化、会话检索与备份
+- **关系型 SQLite 与外置附件**（原生端）：使用 `sqlite3` 创建 `meta`、`sessions`、`messages` 三张关系表（支持从旧版单行快照无感迁移），图片附件二进制外置保存至数据库同级 `attachments/` 目录并在删除消息后自动清理孤立文件。
+- **历史全文搜索**：支持按会话标题、聊天正文、代码/文件附件及卡片内部文字关键词检索并高亮匹配片段，支持重命名与二次确认删除。
+- **导入与导出**：会话历史页支持 **导出全部备份 (JSON)**、**导出为 Markdown** 及 **导入备份 (JSON)**。
+
+### 5. 合规弹窗与视觉主题
+- **首次启动隐私与使用协议**：[privacy_dialog.dart](lib/privacy_dialog.dart) 说明本地数据存储、BYOK 密钥保护、联网/天气请求范围与媒体权限用途，并在模型设置页保留随时查看入口。
+- **深浅双色自适应与定制品牌图标**：内置浅色（`#F4F3F6` 基底 / `#6B5387` 主色）与深色（`#181817` 基底 / `#C1B5D4` 主色）两套完整主题，配套自定义 Android 自适应图标、启动页、iOS / Web / Windows 应用图标。
 
 ---
 
-## 3. 非功能与安全设计
+## 目录结构概览
 
-- **无服务端依赖**：模型请求与公开数据查询由客户端直连，不将任何 API Key 打包进发布产物。
-- **容错降级**：若模型未返回合法卡片结构，自动平滑降级为普通富文本/Markdown 气泡展示。
-- **多端自适应**：优先保障 **iOS 与 Android 移动端**竖屏触控及安全区体验（注：iOS 真机编译与打包需在 macOS + Xcode 环境下进行），同时兼顾 Windows 桌面与 Web 宽屏布局。
+```text
+lib/
+├── main.dart                    # 应用入口、Theme、ChatPage 主状态与流式调度
+├── chat_session.dart            # 会话/消息/图片/文件模型、备份序列化与缓存管理
+├── session_database_native.dart # 原生 SQLite 关系表持久化、迁移与外置附件管理
+├── session_database_web.dart    # Web 端持久化接口适配
+├── model_config.dart            # 模型模板、Profile 校验与安全凭据存储
+├── model_client.dart            # SSE 流式解析、思考流、工具调用与 DSML 解析
+├── model_settings.dart          # BYOK 模型设置页与协议回看入口
+├── web_search_client.dart       # 多源公开搜索聚合与 SSRF 防护网页正文提取
+├── weather_client.dart          # Open-Meteo 地理编码与 3-16 日预报客户端
+├── card_data.dart               # CardType 定义、Tool Schema 与参数校验
+├── card_catalog.dart            # 卡片组件分发与骨架屏
+├── card_shell.dart              # 通用卡片容器与交互样式
+├── checklist_card.dart          # 清单卡
+├── chart_card.dart              # 图表卡
+├── content_cards.dart           # 草稿卡、摘要卡、代码卡、搜索卡、表格卡
+├── interactive_cards.dart       # 时间轴、专注计时、闪卡、试算器、偏好卡
+├── aura_hero_showcase.dart      # 欢迎页交互式动态卡片展示组件
+├── composer_bar.dart            # 底部输入栏与多模态附件上传
+├── chat_widgets.dart            # 消息气泡、思考过程折叠、Markdown 与矢量品牌徽标
+├── history_sheet.dart           # 历史检索、管理与 JSON/Markdown 备份面板
+├── privacy_dialog.dart          # 隐私政策与使用协议弹窗
+└── demo_cards.dart              # 本地免 Key 演示卡片规则
+```
 
 ---
 
-## 4. 开发里程碑
+## 本地运行与验证
 
-- **M1：UI 原型与卡片动效** — 搭建目录结构、深色/毛玻璃主题、对话流框架、本地演示模式与 4 张交互卡片原型。
-- **M2：BYOK 设置页与大模型接入** — 完成 `flutter_secure_storage` 密钥存储、设置页模板与测活、SSE 流式对话 + Tool Calling 动态出卡。
-- **M3：持久化与真实能力增强** — 本地数据库保存历史卡片状态，Open-Meteo 提供实时天气，等待回复时显示短波形，卡片参数到达时显示微光占位。
-
----
-
-## 5. 本地运行
+- **环境要求**：Flutter `3.50.3+` / Dart `3.14.3+`
 
 ```bash
 flutter pub get
-flutter analyze
+flutter analyze --no-pub
+flutter test --no-pub
+flutter build web --no-pub
 flutter run
 ```
 
-默认进入本地演示。欢迎页可以体验四类卡片，也可以发送「查询北京实时天气」直接获取 Open-Meteo 的实时和三日预报。
-
-使用自己的模型时，打开右上角的模型设置，选一个模板或填写 Base URL、Model 与 API Key，然后测试连接并保存。公开服务使用 HTTPS，本机 Ollama 可用 HTTP，浏览器访问模型服务需要对方允许跨域。API Key 单独写入安全存储，聊天和普通模型配置中不会保存密钥。
-
-会话历史按最近编辑排列。每条右侧菜单支持重命名和删除。旧版会话会在更新后继续可用，删除历史需要确认。
+- 默认无需配置 API Key 即可体验**本地演示模式**（包含 14 类演示卡片、文档/图片示例以及输入「查询杭州实时天气」体验实时天气检索）。
+- 在**模型设置**中选择模板或填入兼容 `/v1/chat/completions` 的接口与 Key 后，即可切换为真实大模型对话；公开服务要求使用 HTTPS，本机 Ollama 可使用 HTTP。
