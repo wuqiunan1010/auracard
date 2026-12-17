@@ -11,9 +11,9 @@
 - **核心框架**：Flutter `3.50.3+` / Dart `3.14.3+`（`material_ui` + Impeller 渲染引擎）
 - **支持平台**：**iOS**、**Android**（主目标平台），兼顾 Windows、Web
 - **规划核心依赖**：
-  - 网络与流式通信：`dio`（对接 OpenAI 兼容协议 `/v1/chat/completions`，支持 SSE 流式输出与 Tool Calling）
+  - 网络与流式通信：`http`（对接 OpenAI 兼容协议 `/v1/chat/completions`，支持 SSE 流式输出与 Tool Calling）
   - 安全存储：`flutter_secure_storage`（加密存储用户配置的 API Key：iOS 走 Keychain、Android 走 Keystore、Windows 走凭据管理器）
-  - 本地持久化：`drift` / `sqflite` + `shared_preferences`（保存多轮会话、卡片 JSON 快照与交互状态）
+  - 本地持久化：原生端使用 `sqlite3`，Web 使用当前站点的本地存储。保存多轮会话、卡片 JSON 快照与交互状态，保留旧版会话数据。
   - 视觉与动效：`CustomPainter`（声波/图表）、`FragmentProgram`（可选 GLSL 流体背景）、弹簧阻尼 / Hero / Shimmer 骨架屏过渡动画
 
 ---
@@ -58,7 +58,7 @@
 
 - **M1：UI 原型与卡片动效** — 搭建目录结构、深色/毛玻璃主题、对话流框架、本地演示模式与 4 张交互卡片原型。
 - **M2：BYOK 设置页与大模型接入** — 完成 `flutter_secure_storage` 密钥存储、设置页模板与测活、SSE 流式对话 + Tool Calling 动态出卡。
-- **M3：持久化与真实能力增强** — 接入本地数据库保存历史卡片状态、接入真实公开天气 API，打磨 Shimmer 与语音波形动效。
+- **M3：持久化与真实能力增强** — 本地数据库保存历史卡片状态，Open-Meteo 提供实时天气，等待回复时显示短波形，卡片参数到达时显示微光占位。
 
 ---
 
@@ -69,3 +69,9 @@ flutter pub get
 flutter analyze
 flutter run
 ```
+
+默认进入本地演示。欢迎页可以体验四类卡片，也可以发送「查询北京实时天气」直接获取 Open-Meteo 的实时和三日预报。
+
+使用自己的模型时，打开右上角的模型设置，选一个模板或填写 Base URL、Model 与 API Key，然后测试连接并保存。公开服务使用 HTTPS，本机 Ollama 可用 HTTP，浏览器访问模型服务需要对方允许跨域。API Key 单独写入安全存储，聊天和普通模型配置中不会保存密钥。
+
+会话历史按最近编辑排列。每条右侧菜单支持重命名和删除。旧版会话会在更新后继续可用，删除历史需要确认。
