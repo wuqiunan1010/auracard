@@ -117,7 +117,7 @@ class ModelClient {
       {
         'role': 'system',
         'content':
-            'Current local date & time: $stamp. Respond in the user language. Prefer pairing your answer with one or more interactive card tools whenever applicable rather than plain text alone: use checklist_card for tasks/packing, timeline_card for schedules/itineraries/plans, comparison_card for comparing options (recommendation must match an option name), chart_card for numbers/budgets/breakdowns/trends, timer_card for focus/pomodoro/countdowns, flashcard_card for study/quizzes/vocabulary, calculator_card for budget/pace/split estimates, preference_card to clarify preferences before recommending, draft_card for copywriting/emails/PR descriptions/reports, summary_card for structured takeaways/specs/meeting notes, code_card for code snippets/CLI commands/SQL/configs, table_card for structured multi-column tables/lists (avoid outputting raw Markdown tables when table_card applies), action_card for next-step quick choices, and weather_card for city weather (supports days=3..16, never invent current conditions).${webSearch ? ' When asked about recent news, docs, versions, or unfamiliar facts—or whenever another tool result does not cover everything the user asked—NEVER tell the user to check a website manually: proactively call web_search (use keyword queries, never pass search engine URLs to web_fetch) and web_fetch on authoritative result URLs (or user-shared URLs) to retrieve the needed details yourself.' : ''} When a card tool fails, explain in plain text.',
+            'Current local date & time: $stamp. Respond in the user language. Prefer pairing your answer with one or more interactive card tools whenever applicable rather than plain text alone: use checklist_card for tasks/packing, timeline_card for schedules/itineraries/plans, comparison_card for comparing options (recommendation must match an option name), chart_card for numbers/budgets/breakdowns/trends, timer_card for focus/pomodoro/countdowns, flashcard_card for study/quizzes/vocabulary, calculator_card for budget/pace/split estimates, preference_card to clarify preferences before recommending, draft_card for copywriting/emails/PR descriptions/reports, summary_card for structured takeaways/specs/meeting notes, code_card for code snippets/CLI commands/SQL/configs, table_card for structured multi-column tables/lists (avoid outputting raw Markdown tables when table_card applies), action_card for next-step quick choices, and weather_card for city weather (supports days=3..16, never invent current conditions). Always invoke real tool calls for cards and NEVER write placeholder text like [next card] or [action card].${webSearch ? ' When asked about recent news, docs, versions, or unfamiliar facts—or whenever another tool result does not cover everything the user asked—NEVER tell the user to check a website manually: proactively call web_search (use keyword queries, never pass search engine URLs to web_fetch) and web_fetch on authoritative result URLs (or user-shared URLs) to retrieve the needed details yourself.' : ''} When a card tool fails, explain in plain text.',
       },
       for (var i = 0; i < trimmedHistory.length; i++)
         {
@@ -340,7 +340,7 @@ class ModelClient {
     if (message.cards.isNotEmpty) {
       if (buffer.isNotEmpty) buffer.write('\n');
       buffer.write(
-        '[Shown cards] ${jsonEncode(message.cards.map((card) => card.toJson()).toList())}',
+        '（已向用户展示交互卡片：${jsonEncode(message.cards.map((card) => card.toJson()).toList())}）',
       );
     }
     final text = buffer.toString();
@@ -478,6 +478,11 @@ class _DsmlStreamFilter {
     r'</\s*[｜|]+\s*DSML\s*[｜|]+\s*(?:function_)?calls\s*>',
   );
   static final _possiblePrefix = RegExp(r'^<\s*[｜|]*[DSML\s｜|]*$');
+  static final _cardPlaceholder = RegExp(
+    r'(?:\r?\n)?\[\s*(?:next[\s_]*card|action[\s_]*card|(?:checklist|weather|comparison|chart|timer|flashcard|calculator|preference|draft|summary|code|table|search)[\s_]+card)\s*\]',
+    caseSensitive: false,
+  );
+  static final _possibleBracketPrefix = RegExp(r'^\[\s*[a-z_\s]*$', caseSensitive: false);
 
   final _dsml = StringBuffer();
   String _pending = '';
@@ -491,22 +496,33 @@ class _DsmlStreamFilter {
       _dsml.write(chunk);
       return _drainAfterEnd();
     }
-    final combined = '$_pending$chunk';
+    var combined = '$_pending$chunk';
     _pending = '';
     final match = _startTag.firstMatch(combined);
     if (match != null) {
       inDsml = true;
       _dsml.write(combined.substring(match.start));
-      final before = combined.substring(0, match.start);
+      final before = combined
+          .substring(0, match.start)
+          .replaceAll(_cardPlaceholder, '');
       final after = _drainAfterEnd();
       return '$before$after';
     }
+    combined = combined.replaceAll(_cardPlaceholder, '');
     final lastLt = combined.lastIndexOf('<');
     if (lastLt >= 0 && combined.length - lastLt <= 20) {
       final tail = combined.substring(lastLt);
       if (_possiblePrefix.hasMatch(tail)) {
         _pending = tail;
         return combined.substring(0, lastLt);
+      }
+    }
+    final lastBracket = combined.lastIndexOf('[');
+    if (lastBracket >= 0 && combined.length - lastBracket <= 28) {
+      final tail = combined.substring(lastBracket);
+      if (!tail.contains(']') && _possibleBracketPrefix.hasMatch(tail)) {
+        _pending = tail;
+        return combined.substring(0, lastBracket);
       }
     }
     return combined;
@@ -517,7 +533,7 @@ class _DsmlStreamFilter {
     final end = _endTag.firstMatch(content);
     if (end == null) return '';
     inDsml = false;
-    final trailing = content.substring(end.end);
+    final trailing = content.substring(end.end).replaceAll(_cardPlaceholder, '');
     _dsml
       ..clear()
       ..write(content.substring(0, end.end));
@@ -525,7 +541,7 @@ class _DsmlStreamFilter {
   }
 
   String flush() {
-    final out = _pending;
+    final out = _pending.replaceAll(_cardPlaceholder, '');
     _pending = '';
     return out;
   }

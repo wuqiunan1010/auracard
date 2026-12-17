@@ -842,7 +842,7 @@ class _ChatPageState extends State<ChatPage>
   }) {
     _replyTimer?.cancel();
     _cancelRequest();
-    final reply = _draft.value;
+    final reply = _draft.value.trimRight();
     final reasoning = _draftReasoning.value;
     final finalCards = cards ?? List<ChatCard>.of(_draftCards);
     setState(() {

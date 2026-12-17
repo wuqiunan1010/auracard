@@ -771,4 +771,43 @@ void main() {
       expect(sentImagePayloads, 2);
     },
   );
+
+  test(
+    'strips leaked [next card] placeholders across chunks while keeping normal brackets',
+    () async {
+      final client = MockClient((request) async {
+        final messages = (jsonDecode(request.body) as Map)['messages'] as List;
+        expect(jsonEncode(messages), isNot(contains('[Shown cards]')));
+        return _sse([
+          {
+            'delta': {'content': '参考 [1] 和 [官网](https://example.test)。\n[next'},
+          },
+          {
+            'delta': {'content': ' card]'},
+            'finish_reason': 'stop',
+          },
+        ]);
+      });
+
+      final events = await ModelClient(client).chat(
+        _profile,
+        'k',
+        [
+          ChatMessage(
+            '之前卡片',
+            cards: [
+              ChatCard(CardType.action, const {
+                'title': '下一步',
+                'options': ['继续写', '换个方向'],
+              }),
+            ],
+          ),
+          const ChatMessage('继续', fromUser: true),
+        ],
+      ).toList();
+
+      final output = events.whereType<ModelText>().map((e) => e.text).join();
+      expect(output.trim(), '参考 [1] 和 [官网](https://example.test)。');
+    },
+  );
 }
